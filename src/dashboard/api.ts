@@ -58,7 +58,7 @@ export type AgentWithKey = Agent & { apiKey: string }
 
 export interface User {
   id: string
-  email: string
+  walletAddress: string | null
   displayName: string
   role: 'USER' | 'ADMIN'
 }
@@ -278,10 +278,10 @@ export const api = {
   createVersion: async (id: string, body: { specification: string; testSuite?: string }) =>
     (await request<TaskVersion>(`/api/tasks/${id}/versions`, { method: 'POST', body })).data,
 
-  register: async (body: { email: string; password: string; displayName: string }) =>
-    (await request<AuthResult>('/api/auth/register', { method: 'POST', body })).data,
-  login: async (body: { email: string; password: string }) =>
-    (await request<AuthResult>('/api/auth/login', { method: 'POST', body })).data,
+  authNonce: async (address: string) =>
+    (await request<{ message: string; nonce: string; expiresAt: string }>('/api/auth/nonce', { method: 'POST', body: { address } })).data,
+  authVerify: async (body: { nonce: string; signature: string }) =>
+    (await request<AuthResult>('/api/auth/verify', { method: 'POST', body })).data,
   logout: async () => (await request<null>('/api/auth/logout', { method: 'POST' })).data,
   me: async () => (await request<{ kind: 'user'; user: User } | { kind: 'agent'; agentId: string }>('/api/auth/me')).data,
 

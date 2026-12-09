@@ -20,11 +20,11 @@ API runs on http://localhost:4000. See ../Docs/API.md for endpoints.
 
 ## Environment
 
-`NODE_ENV`, `PORT`, `HOST`, `FRONTEND_URL`, `DATABASE_URL`, and optional `ADMIN_EMAILS` (comma-separated emails that become admins when they register). See `.env.example`.
+`NODE_ENV`, `PORT`, `HOST`, `FRONTEND_URL`, `DATABASE_URL`, and optional `ADMIN_WALLETS` (comma-separated wallet addresses that become admins when they sign in). See `.env.example`.
 
 ## Authentication
 
-All endpoints except health, register and login need a Bearer token. See ../Docs/API.md.
+All endpoints except health and the two sign-in calls need a Bearer token. See ../Docs/API.md.
 
 ## Verification runner
 
@@ -56,3 +56,5 @@ Optional environment variables: `EVALUATOR_KEY_FILE` (default `.keys/evaluator.k
 `npm run test:crosscheck` regenerates `contracts/test/RelayProofEscrow.CrossCheck.t.sol`, which proves the issuer's signature is accepted by the escrow contract. Run `forge test` afterwards.
 
 `npm run test:onchain` runs the dashboard's wallet code against the real escrow contract on a local anvil chain (needs Foundry installed).
+
+`npm run test:auth` checks wallet sign-in against the real app and database (replay, wrong wallet, expiry, admin wallets, rate limit).

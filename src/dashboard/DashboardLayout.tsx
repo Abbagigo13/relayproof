@@ -60,7 +60,7 @@ export default function DashboardLayout() {
             <ApiStatus />
             {user && (
               <span className="d-user">
-                <span><strong>{user.displayName}</strong>{user.role === 'ADMIN' ? ' · ADMIN' : ''}</span>
+                <span title={user.walletAddress ?? undefined}><strong>{user.displayName}</strong>{user.role === 'ADMIN' ? ' · ADMIN' : ''}</span>
                 <button className="d-chip" onClick={signOut}>SIGN OUT</button>
               </span>
             )}

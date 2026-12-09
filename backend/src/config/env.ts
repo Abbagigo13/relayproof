@@ -12,16 +12,17 @@ const envSchema = z.object({
     .transform((value) => value.split(",").map((origin) => origin.trim().replace(/\/$/, "")).filter(Boolean)),
   // Set to true behind a reverse proxy so request IPs (used by the login rate limit) are the client's.
   TRUST_PROXY: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
-  // Comma-separated emails that receive the ADMIN role when they register.
-  ADMIN_EMAILS: z
+  // Comma-separated wallet addresses that receive the ADMIN role when they sign in.
+  ADMIN_WALLETS: z
     .string()
     .default("")
     .transform((value) =>
       value
         .split(",")
-        .map((email) => email.trim().toLowerCase())
+        .map((address) => address.trim().toLowerCase())
         .filter(Boolean),
-    ),
+    )
+    .refine((list) => list.every((a) => /^0x[0-9a-f]{40}$/.test(a)), "ADMIN_WALLETS must be comma-separated 0x addresses."),
 });
 
 export const env = envSchema.parse(process.env);

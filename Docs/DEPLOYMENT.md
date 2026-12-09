@@ -43,7 +43,7 @@ Caddy gets a certificate automatically and forwards HTTPS to the API. Without a 
 
 ## 4. Connect the frontend
 
-In your Vercel project, add the environment variable `VITE_API_URL` with your API address, for example `https://api.example.com` (no trailing slash), then redeploy. The browser then calls the API directly, so set `FRONTEND_URL` in the server `.env` to your site address (the default is `https://relayproof-iota.vercel.app`) and run `docker compose up -d` again.
+In your Vercel project, add the environment variable `VITE_API_URL` with your API address, for example `https://api.example.com` (no trailing slash), then redeploy. The browser then calls the API directly, so set `FRONTEND_URL` in the server `.env` to your site address (the default is `https://relayproof-iota.vercel.app`) and run `docker compose up -d` again. `FRONTEND_URL` also decides which websites may start a wallet sign-in in production, so it must contain your exact site address (several can be listed, comma-separated).
 
 ## 5. The runner (optional, read this first)
 
@@ -66,5 +66,5 @@ The runner writes reports and logs to `RUNNER_DATA_DIR`. The issuer reads the re
 - `POSTGRES_PASSWORD` is long and random, and the database port is not exposed beyond localhost.
 - The evaluator key exists only in the issuer's environment.
 - Backups of the Postgres volume exist.
-- `ADMIN_EMAILS` lists only emails you control.
+- `ADMIN_WALLETS` lists only wallets you control.
 - You have read `Docs/AUTHENTICATION-AND-SECURITY.md` and `Docs/ESCROW.md`.

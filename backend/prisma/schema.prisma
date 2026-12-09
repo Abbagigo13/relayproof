@@ -63,7 +63,9 @@ enum StepStatus {
 
 model User {
   id                  String   @id @default(uuid()) @db.Uuid
-  email               String   @unique
+  // Accounts are identified by the wallet that signed in. Email and password are legacy and optional.
+  walletAddress       String?  @unique
+  email               String?  @unique
   passwordHash        String?
   externalAuthSubject String?  @unique
   displayName         String
@@ -74,6 +76,18 @@ model User {
   agents   Agent[]
   tasks    Task[]
   sessions Session[]
+}
+
+// One-time sign-in challenges. A challenge is deleted when it is used, and expired ones are cleaned up.
+model AuthChallenge {
+  id        String   @id @default(uuid()) @db.Uuid
+  address   String
+  nonce     String   @unique
+  message   String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
 }
 
 model Session {

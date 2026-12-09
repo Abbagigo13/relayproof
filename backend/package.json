@@ -18,7 +18,8 @@
     "verify:proofpack": "bun run scripts/verify-proofpack.ts",
     "test:evidence": "bun run tests/evidence-e2e.ts",
     "test:crosscheck": "bun run tests/crosscheck-vector.ts",
-    "test:onchain": "bun run tests/onchain-e2e.ts"
+    "test:onchain": "bun run tests/onchain-e2e.ts",
+    "test:auth": "ADMIN_WALLETS=0x70997970C51812dc3A010C7d01b50e0d17dc79C8 bun run tests/auth-e2e.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.0.1",

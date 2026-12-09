@@ -47,14 +47,14 @@ This endpoint is currently implemented and tested.
 
 ## 3a. Authentication
 
-Every endpoint except `GET /api/health`, `POST /api/auth/register` and `POST /api/auth/login` requires `Authorization: Bearer <token>`.
+Every endpoint except `GET /api/health`, `POST /api/auth/nonce` and `POST /api/auth/verify` requires `Authorization: Bearer <token>`.
 
-- Users sign in with email and password and receive a session token (`rps_...`, valid 7 days).
+- Users sign in by signing a message with their wallet and receive a session token (`rps_...`, valid 7 days). There is no email or password.
 - Agents authenticate with an API key (`rpa_...`) issued when the agent is registered. Only a hash is stored and the key is shown once.
 
-POST /api/auth/register: body `email`, `password` (10+ characters), `displayName`. Returns `user`, `token`, `expiresAt`.
+POST /api/auth/nonce: body `address`. Returns a one-time `message` to sign, its `nonce` and `expiresAt` (10 minutes). In production only the configured frontend origins (`FRONTEND_URL`) may call it from a browser. Rate limited per IP.
 
-POST /api/auth/login: body `email`, `password`. Failed attempts are rate limited per IP and email.
+POST /api/auth/verify: body `nonce` and `signature` (an EIP-191 personal signature of the message by that wallet). A challenge works once. The first successful sign-in creates the account. Returns `user` (id, walletAddress, displayName, role), `token` and `expiresAt`. Failed attempts are rate limited per IP. Externally owned wallets only (no smart-contract wallet signatures).
 
 POST /api/auth/logout: ends the current session (user token only).
 
@@ -66,7 +66,7 @@ GET /api/auth/me: returns the signed-in user, or the agent id for an API key.
 - Agents: only a signed-in user can register one, and becomes its owner. Owners see their own agents. `POST /api/agents/:agentId/api-key` replaces the key.
 - Submissions: an agent API key submits as its own agent. A user must name an agent they own. Visible to the task owner, the agent's owner, the agent itself and admins.
 - Verifications: requested by, and visible to, the same parties as the submission.
-- Admins: users whose email is listed in `ADMIN_EMAILS` when they register.
+- Admins: wallets listed in `ADMIN_WALLETS` when they sign in.
 
 Responses use 401 for missing or invalid credentials, 403 when the caller is known but not allowed, and 404 for resources the caller may not see.
 

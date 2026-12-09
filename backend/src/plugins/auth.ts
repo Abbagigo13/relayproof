@@ -3,7 +3,7 @@ import { prisma } from "../config/db.js";
 import { hashToken, type Principal } from "../lib/auth.js";
 import { AppError } from "../lib/http.js";
 
-const PUBLIC_ROUTES = new Set(["/api/health", "/api/auth/register", "/api/auth/login"]);
+const PUBLIC_ROUTES = new Set(["/api/health", "/api/auth/nonce", "/api/auth/verify"]);
 // Evidence is public by id and the evaluator key list is public, so anyone can verify a ProofPack.
 const PUBLIC_GET = [/^\/api\/evaluator$/, /^\/api\/proofpacks\/[0-9a-f-]{36}(\/verify)?$/i];
 
@@ -21,7 +21,7 @@ async function resolvePrincipal(token: string): Promise<Principal | null> {
   if (token.startsWith("rps_")) {
     const session = await prisma.session.findUnique({
       where: { tokenHash },
-      include: { user: { select: { id: true, email: true, displayName: true, role: true } } },
+      include: { user: { select: { id: true, walletAddress: true, displayName: true, role: true } } },
     });
     if (!session || session.expiresAt.getTime() <= Date.now()) return null;
     return { kind: "user", ...session.user, sessionId: session.id };

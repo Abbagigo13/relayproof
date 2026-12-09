@@ -33,7 +33,7 @@ services:
       HOST: 0.0.0.0
       DATABASE_URL: postgresql://relayproof:${POSTGRES_PASSWORD}@db:5432/relayproof
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
-      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      ADMIN_WALLETS: ${ADMIN_WALLETS:-}
       TRUST_PROXY: "true"
       EVALUATOR_CHAIN_ID: ${EVALUATOR_CHAIN_ID:-56}
       RUNNER_DATA_DIR: /app/data

@@ -1,14 +1,11 @@
-import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
+import { createHash, randomBytes } from "node:crypto";
 import type { FastifyRequest } from "fastify";
 import { AppError } from "./http.js";
-
-const scrypt = promisify(scryptCb) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>;
 
 export type UserPrincipal = {
   kind: "user";
   id: string;
-  email: string;
+  walletAddress: string | null;
   displayName: string;
   role: "USER" | "ADMIN";
   sessionId: string;
@@ -23,23 +20,6 @@ declare module "fastify" {
 }
 
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const KEY_LENGTH = 64;
-
-export async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16);
-  const hash = await scrypt(password, salt, KEY_LENGTH);
-  return `scrypt:${salt.toString("hex")}:${hash.toString("hex")}`;
-}
-
-export async function verifyPassword(password: string, stored: string | null): Promise<boolean> {
-  // Always do the same work, so a missing user is not distinguishable by timing.
-  const parts = stored?.split(":") ?? [];
-  const valid = parts.length === 3 && parts[0] === "scrypt";
-  const salt = valid ? Buffer.from(parts[1]!, "hex") : Buffer.alloc(16);
-  const expected = valid ? Buffer.from(parts[2]!, "hex") : Buffer.alloc(KEY_LENGTH);
-  const actual = await scrypt(password, salt, KEY_LENGTH);
-  return valid && expected.length === KEY_LENGTH && timingSafeEqual(actual, expected);
-}
 
 export const hashToken = (token: string) => createHash("sha256").update(token, "utf8").digest("hex");
 
@@ -92,3 +72,17 @@ export function recordFailure(key: string) {
 }
 
 export const clearFailures = (key: string) => failures.delete(key);
+
+// Counts every call (not only failures), for endpoints that anyone can hit, such as requesting a challenge.
+const hits = new Map<string, { count: number; resetAt: number }>();
+
+export function consumeRateLimit(key: string, max: number, windowMs: number) {
+  const now = Date.now();
+  const entry = hits.get(key);
+  if (!entry || entry.resetAt <= now) {
+    hits.set(key, { count: 1, resetAt: now + windowMs });
+    return;
+  }
+  entry.count += 1;
+  if (entry.count > max) throw new AppError(429, "RATE_LIMITED", "Too many requests. Try again later.");
+}

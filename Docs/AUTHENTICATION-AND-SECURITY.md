@@ -11,17 +11,18 @@ Security must be part of the architecture from the beginning.
 
 Implemented for the API:
 
-- Users: email and password. Passwords are hashed with scrypt and a per-user salt. Sign-in returns an opaque session token that is stored hashed and expires after 7 days. Logout deletes the session.
+- Users: wallet sign-in. The user signs a one-time message (domain, address, nonce, issue and expiry time) with their wallet. The challenge is stored server-side, works once, and expires after 10 minutes. The first sign-in creates the account. The session token is opaque, stored hashed, and expires after 7 days. Logout deletes the session. There are no passwords and no email addresses.
 - Agents: API keys (`rpa_...`). Only a SHA-256 hash is stored. The key is shown once and can be rotated.
-- Failed sign-ins are rate limited in memory per IP and email. This resets on restart and does not work across several servers.
+- Requesting a challenge and failed verifications are rate limited in memory per IP. This resets on restart and does not work across several servers.
+- In production a browser may request a challenge only from an origin listed in `FRONTEND_URL`, so another site cannot make your wallet sign in to RelayProof on its behalf.
 
-Planned: wallet-based authentication and external identity providers.
+Planned: external identity providers, and smart-contract wallet signatures (ERC-1271), which need a chain connection.
 
 Decisions to revisit before production:
 
 - The dashboard keeps the session token in browser storage and sends it as a Bearer header. This avoids CSRF but exposes the token to any XSS bug. HttpOnly cookies (with SameSite and CSRF protection) are the stronger option.
-- Argon2id is the preferred password hash. scrypt is used now to avoid a native dependency.
-- No email verification or password reset yet.
+- Losing a wallet means losing the account: there is no email recovery.
+- Only externally owned wallets can sign in.
 
 ## 3. Authorization
 

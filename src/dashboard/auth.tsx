@@ -1,12 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, getToken, setToken, setUnauthorizedHandler } from './api'
+import { signInWithWallet } from './wallet'
 import type { AuthResult, User } from './api'
 
 interface AuthState {
   user: User | null
   loading: boolean
-  signIn: (email: string, password: string) => Promise<void>
-  signUp: (email: string, password: string, displayName: string) => Promise<void>
+  signIn: () => Promise<void>
   signOut: () => Promise<void>
 }
 
@@ -44,8 +44,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       loading,
-      signIn: async (email, password) => accept(await api.login({ email, password })),
-      signUp: async (email, password, displayName) => accept(await api.register({ email, password, displayName })),
+      signIn: () =>
+        signInWithWallet(async (address, sign) => {
+          const challenge = await api.authNonce(address)
+          const signature = await sign(challenge.message)
+          accept(await api.authVerify({ nonce: challenge.nonce, signature }))
+        }),
       signOut: async () => {
         try {
           await api.logout()
