@@ -16,6 +16,7 @@ export async function buildApp() {
   const app = Fastify({
     logger: true,
     bodyLimit: 1_048_576,
+    trustProxy: env.TRUST_PROXY,
   });
 
   await app.register(cors, {

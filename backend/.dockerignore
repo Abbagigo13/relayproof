@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+.env.*
+.keys
+data
+.runner-work
+tests
+scripts
+*.log

@@ -11,3 +11,5 @@ dist
 /contracts/out
 /contracts/cache
 /lib
+/data
+/.env

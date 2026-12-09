@@ -7,6 +7,12 @@ import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from 
 export const keyFile = () => path.resolve(process.env.EVALUATOR_KEY_FILE ?? ".keys/evaluator.key");
 
 export function loadSigningAccount(): { account: PrivateKeyAccount; created: boolean } {
+  // A secret manager can provide the key as an environment variable instead of a file. It is never logged.
+  const fromEnv = process.env.EVALUATOR_PRIVATE_KEY?.trim();
+  if (fromEnv) {
+    if (!/^0x[0-9a-fA-F]{64}$/.test(fromEnv)) throw new Error("EVALUATOR_PRIVATE_KEY is not a 32-byte hex private key.");
+    return { account: privateKeyToAccount(fromEnv as `0x${string}`), created: false };
+  }
   const file = keyFile();
   if (existsSync(file)) {
     const raw = readFileSync(file, "utf8").trim();

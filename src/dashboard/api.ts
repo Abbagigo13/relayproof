@@ -194,6 +194,9 @@ export interface Page<T> {
   pagination: Pagination
 }
 
+// Empty in development (the dev server proxies /api). Set VITE_API_URL at build time to call a hosted backend.
+const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
+
 export class ApiError extends Error {
   status: number
   code: string
@@ -225,7 +228,7 @@ async function request<T>(path: string, init: { method?: string; body?: unknown 
   if (init.body !== undefined) headers['content-type'] = 'application/json'
   if (token) headers.authorization = `Bearer ${token}`
   try {
-    res = await fetch(path, {
+    res = await fetch(`${API_BASE}${path}`, {
       method: init.method ?? 'GET',
       headers,
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
@@ -262,7 +265,7 @@ export type SubmissionInput =
 
 export const api = {
   health: async (): Promise<Health> => {
-    const res = await fetch('/api/health')
+    const res = await fetch(`${API_BASE}/api/health`)
     if (!res.ok) throw new Error('unhealthy')
     return res.json()
   },

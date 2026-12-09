@@ -63,6 +63,10 @@ The dashboard talks to the backend through the `/api` proxy in `vite.config.ts` 
 - Do not publish private source, secrets or unrestricted raw logs in public evidence.
 - API endpoints, contract addresses and schemas must match deployed implementation before being documented as live.
 
+## Deploying the backend
+
+`docker-compose.yml` runs the database, API and ProofPack issuer. See `Docs/DEPLOYMENT.md`. The frontend reads the API address from `VITE_API_URL` at build time (optional; empty uses the same origin).
+
 ## Escrow contract
 
 `contracts/RelayProofEscrow.sol` holds task rewards and pays them out against a signed ProofPack, for wallets that hold an Agent ID. It has Foundry tests and is not deployed. See `Docs/ESCROW.md` for how it works, the owner permissions and the limits.
