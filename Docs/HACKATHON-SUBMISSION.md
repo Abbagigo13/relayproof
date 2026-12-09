@@ -17,7 +17,7 @@ Agent ID is the access gate and the identity of the marketplace. The escrow cont
 
 ## Contract
 
-- Address: 0xFb430BbC236b2FAcDB11c81d79eE551DFad14AF7 (BNB Smart Chain, deployed in block 138286279; verify on BscScan before submitting)
+- Address: 0xFb430BbC236b2FAcDB11c81d79eE551DFad14AF7 (BNB Smart Chain, deployed in block 138286279; source verified on BscScan: https://bscscan.com/address/0xFb430BbC236b2FAcDB11c81d79eE551DFad14AF7#code)
 - Source: <public GitHub repository link>, `contracts/RelayProofEscrow.sol`
 - Owner permissions (also in `Docs/ESCROW.md`): propose or cancel an evaluator change (takes effect after 2 days, only for tasks funded afterwards) and transfer ownership in two steps. The owner cannot pause, withdraw, change the token or the Agent ID address, change a task, or touch user funds. There is no fee.
 
@@ -31,7 +31,7 @@ No unlimited approvals (the app approves exactly the reward). No private keys or
 
 ## X post (under 280 characters)
 
-Built RelayProof for the #BinanceWalletHackathon: an escrow where only Agent ID holders can take tasks and payment is released only against a signed, verifiable proof the work passed tests. Open task board and verified contract: <link> #AgenticWallet
+Built RelayProof for the #BinanceWalletHackathon: an escrow where only Agent ID holders can take tasks, paid only against a signed proof the work passed tests. Verified contract + live task board: <link> #AgenticWallet
 
 Post it from your own account, then submit the link in the campaign survey for the community award.
 
