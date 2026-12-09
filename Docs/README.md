@@ -21,6 +21,7 @@ It provides artifact-bound verification evidence through a structured ProofPack.
 - [Escrow Contract](ESCROW.md)
 - [Deploying the Backend](DEPLOYMENT.md)
 - [Deploying on Railway](RAILWAY.md)
+- [Deploying on Render and Supabase](RENDER.md)
 - [Database Design](DATABASE.md)
 - [API Reference](API.md)
 

@@ -10,6 +10,8 @@ const envSchema = z.object({
     .string()
     .default("http://localhost:5173")
     .transform((value) => value.split(",").map((origin) => origin.trim().replace(/\/$/, "")).filter(Boolean)),
+  // Signs ProofPacks inside the API process, for hosts without background workers. Needs the evaluator key.
+  RUN_ISSUER: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   // Set to true behind a reverse proxy so request IPs (used by the login rate limit) are the client's.
   TRUST_PROXY: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   // Comma-separated wallet addresses that receive the ADMIN role when they sign in.

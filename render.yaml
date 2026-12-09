@@ -1,0 +1,28 @@
+# Render blueprint for the RelayProof API (free web service). Database: Supabase (see Docs/RENDER.md).
+# New, Blueprint, pick this repository. Render asks for the values marked sync: false.
+services:
+  - type: web
+    name: relayproof-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # Supabase session pooler URL, see Docs/RENDER.md section 1.
+      - key: DATABASE_URL
+        sync: false
+      - key: FRONTEND_URL
+        value: https://relayproof-iota.vercel.app
+      - key: TRUST_PROXY
+        value: "true"
+      - key: EVALUATOR_CHAIN_ID
+        value: "56"
+      # The free plan has no background workers, so ProofPacks are signed inside the API process.
+      - key: RUN_ISSUER
+        value: "true"
+      - key: EVALUATOR_PRIVATE_KEY
+        sync: false
+      - key: ADMIN_WALLETS
+        sync: false
