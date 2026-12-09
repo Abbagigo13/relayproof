@@ -1,0 +1,10 @@
+# Railway config for the ProofPack issuer. Set this service's "Config as code" path to /backend/railway.issuer.toml.
+# It registers the evaluator key (so /api/evaluator and pack verification know it) and signs ProofPacks.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+startCommand = "sh -c 'bunx prisma migrate deploy && bun run src/evidence/main.ts'"
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10
