@@ -12,7 +12,7 @@ This puts the database, the API and the evidence issuer on Railway, and keeps th
 | Evidence issuer | Yes, but it can only register the evaluator key for now (see below) |
 | Verification runner | No. It needs a host with Docker to run submitted code. Run it elsewhere, see `Docs/DEPLOYMENT.md` |
 
-Services on Railway do not share disk. The runner writes reports and logs to a folder, and the issuer reads reports from that folder, so the runner to issuer step does not work across Railway and another machine yet. Until reports are moved into the database or object storage, no new ProofPacks are issued from a runner outside Railway, and the execution-log endpoint has nothing to read. Sign-in, tasks, agents, submissions and viewing ProofPacks all work.
+The runner saves its reports and execution logs in the database, so it can run on any machine that can reach the database. The runner machine needs the database address (on Railway, enable the database's public network access or use a private tunnel) and should use its own limited database role: see `Docs/DEPLOYMENT.md`, section 5. Without a runner, verification jobs stay queued and no new ProofPacks are issued. Sign-in, tasks, agents, submissions and viewing ProofPacks all work.
 
 ## 1. Create the project
 

@@ -37,9 +37,9 @@ npm run runner        # start the worker (keeps polling for queued jobs)
 npm run test:runner   # end-to-end runner checks (needs Docker; uses local fixtures)
 ```
 
-Optional environment variables: `RUNNER_IMAGE`, `RUNNER_WORK_DIR`, `RUNNER_DATA_DIR`, `RUNNER_MEMORY_MB`, `RUNNER_CPUS`, `RUNNER_PIDS_LIMIT`, `RUNNER_INSTALL_TIMEOUT_SEC`, `RUNNER_BUILD_TIMEOUT_SEC`, `RUNNER_TEST_TIMEOUT_SEC`, `RUNNER_MAX_RUNS`, `RUNNER_RETRY_BACKOFF_SEC`, `RUNNER_POLL_MS`. `RUNNER_ALLOW_LOCAL_REPOS=true` allows `file://` repositories for the test script and is ignored when `NODE_ENV=production`.
+Optional environment variables: `RUNNER_IMAGE`, `RUNNER_WORK_DIR`, `RUNNER_MEMORY_MB`, `RUNNER_CPUS`, `RUNNER_PIDS_LIMIT`, `RUNNER_INSTALL_TIMEOUT_SEC`, `RUNNER_BUILD_TIMEOUT_SEC`, `RUNNER_TEST_TIMEOUT_SEC`, `RUNNER_MAX_RUNS`, `RUNNER_RETRY_BACKOFF_SEC`, `RUNNER_POLL_MS`. `RUNNER_ALLOW_LOCAL_REPOS=true` allows `file://` repositories for the test script and is ignored when `NODE_ENV=production`.
 
-Logs and reports are written to `data/` (git-ignored). See ../Docs/ARCHITECTURE.md section 7.1 for the protocol and its limits.
+Reports and execution logs are saved in the database (`VerificationArtifact`), so the runner can run on a different machine. See ../Docs/ARCHITECTURE.md section 7.1 for the protocol and its limits.
 
 ## ProofPacks
 

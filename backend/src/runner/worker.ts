@@ -1,5 +1,3 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/db.js";
 import { RUNNER_VERSION, runnerConfig } from "./config.js";
@@ -42,15 +40,14 @@ async function recoverStaleJobs() {
   }
 }
 
-async function writeFiles(jobId: string, log: LogSink, reportJson?: string) {
-  const logDir = path.join(runnerConfig.dataDir, "logs");
-  await mkdir(logDir, { recursive: true });
-  await writeFile(path.join(logDir, `${jobId}.log`), log.toString(), "utf8");
-  if (reportJson) {
-    const reportDir = path.join(runnerConfig.dataDir, "reports");
-    await mkdir(reportDir, { recursive: true });
-    await writeFile(path.join(reportDir, `${jobId}.json`), reportJson, "utf8");
-  }
+// The report and the log live in the database, so the runner can run on a different machine from the
+// API and the issuer. They are saved before the result row, so the issuer never sees a result without its report.
+async function saveArtifacts(jobId: string, log: LogSink, reportJson?: string) {
+  await prisma.verificationArtifact.upsert({
+    where: { jobId },
+    create: { jobId, logText: log.toString(), reportJson: reportJson ?? null },
+    update: { logText: log.toString(), ...(reportJson !== undefined ? { reportJson } : {}) },
+  });
 }
 
 // Infrastructure problems are retried. They never mark the submission as failed.
@@ -78,10 +75,10 @@ async function finishWithoutResult(jobId: string, submissionId: string, errorCod
 
 async function record(jobId: string, submissionId: string, outcome: Outcome, log: LogSink) {
   if (outcome.kind === "rejected") {
-    await writeFiles(jobId, log);
+    await saveArtifacts(jobId, log);
     await prisma.$transaction([
       prisma.verificationResult.create({
-        data: { verificationJobId: jobId, buildStatus: "SKIPPED", testStatus: "SKIPPED", summary: outcome.message, logLocation: `logs/${jobId}.log` },
+        data: { verificationJobId: jobId, buildStatus: "SKIPPED", testStatus: "SKIPPED", summary: outcome.message },
       }),
       prisma.verificationJob.update({ where: { id: jobId }, data: { status: "FAILED", errorCode: outcome.code, completedAt: new Date(), leaseExpiresAt: null } }),
       prisma.submission.update({
@@ -92,7 +89,7 @@ async function record(jobId: string, submissionId: string, outcome: Outcome, log
     return;
   }
 
-  await writeFiles(jobId, log, outcome.reportJson);
+  await saveArtifacts(jobId, log, outcome.reportJson);
   const passed = outcome.buildStatus !== "FAILED" && outcome.buildStatus !== "ERROR" && outcome.testStatus === "PASSED";
   await prisma.$transaction([
     prisma.verificationResult.create({
@@ -108,8 +105,6 @@ async function record(jobId: string, submissionId: string, outcome: Outcome, log
         testsPassed: outcome.tests?.passed,
         testsFailed: outcome.tests?.failed,
         durationMs: outcome.durationMs,
-        logLocation: `logs/${jobId}.log`,
-        reportLocation: `reports/${jobId}.json`,
       },
     }),
     prisma.verificationJob.update({
@@ -137,7 +132,7 @@ async function processJob(jobId: string) {
     const message = error instanceof Error ? error.message : String(error);
     log.section("RUNNER ERROR");
     log.write(`${message}\n`);
-    await writeFiles(jobId, log).catch(() => undefined);
+    await saveArtifacts(jobId, log).catch(() => undefined);
     if (error instanceof UnverifiableError) {
       await finishWithoutResult(jobId, job.submissionId, error.code);
       say("job could not be verified", { jobId, code: error.code });

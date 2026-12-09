@@ -33,8 +33,8 @@ export async function registerSigningKey(address: string) {
 // Issues a ProofPack for every completed verification that has a runner report and no pack yet.
 export async function issuePending(account: PrivateKeyAccount, log: (msg: string, extra?: Record<string, unknown>) => void = () => undefined): Promise<number> {
   const results = await prisma.verificationResult.findMany({
-    where: { reportHash: { not: null }, reportLocation: { not: null }, proofPacks: { none: {} } },
-    include: { job: { select: { id: true, submissionId: true } } },
+    where: { reportHash: { not: null }, proofPacks: { none: {} } },
+    include: { job: { select: { id: true, submissionId: true, artifact: { select: { reportJson: true } } } } },
     orderBy: { createdAt: "asc" },
     take: 20,
   });
@@ -43,7 +43,12 @@ export async function issuePending(account: PrivateKeyAccount, log: (msg: string
   for (const result of results) {
     try {
       // Never sign a report that no longer matches the hash the runner recorded.
-      const text = await readFile(path.join(runnerConfig.dataDir, result.reportLocation!), "utf8");
+      // Reports are in the database. Results from before that change still point at a file.
+      const text = result.job.artifact?.reportJson ?? (result.reportLocation ? await readFile(path.join(runnerConfig.dataDir, result.reportLocation), "utf8").catch(() => null) : null);
+      if (text === null) {
+        log("no report is stored for this result yet, not signing", { resultId: result.id });
+        continue;
+      }
       if (sha256(text) !== result.reportHash) {
         log("report does not match its recorded hash, not signing", { resultId: result.id });
         continue;

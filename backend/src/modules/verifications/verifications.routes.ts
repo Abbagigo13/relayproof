@@ -99,9 +99,9 @@ export async function verificationsRoutes(app: FastifyInstance) {
     if (!ownsResource(principal, job.submission.task.ownerId)) {
       throw new AppError(403, "FORBIDDEN", "Execution logs are visible to the task owner only.");
     }
-    // The file name comes from a validated UUID, never from user input.
-    const file = path.join(runnerConfig.dataDir, "logs", `${job.id}.log`);
-    const log = await readFile(file, "utf8").catch(() => null);
+    const artifact = await prisma.verificationArtifact.findUnique({ where: { jobId: job.id }, select: { logText: true } });
+    // Logs from before they moved to the database are still in a file named after the validated job id.
+    const log = artifact?.logText ?? (await readFile(path.join(runnerConfig.dataDir, "logs", `${job.id}.log`), "utf8").catch(() => null));
     return { success: true, data: { available: log !== null, log: log ?? "", truncated: log?.includes("[log truncated]") ?? false } };
   });
 }

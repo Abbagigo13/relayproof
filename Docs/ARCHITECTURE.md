@@ -162,7 +162,7 @@ Protocol for one job:
 3. Hash the source tree with `RP-TREE-SHA256-v1` (below) and store it as the submission's `artifactHash`. A later verification of the same submission must produce the same hash.
 4. Add the committed tests under `__relayproof__/` after hashing, so they never change the artifact hash.
 5. Run steps in disposable containers (image `RUNNER_IMAGE`, default `node:22-alpine`): install (only if the project has dependencies, `npm ci` or `npm install` with `--ignore-scripts`, network enabled), build (only if `package.json` has a `build` script, network disabled), test (`node --test` on the committed file, network disabled, source read-only).
-6. Write the log (`data/logs/<jobId>.log`) and a JSON report (`data/reports/<jobId>.json`), hash the report, and store the result.
+6. Save the execution log and the JSON report in the database (`VerificationArtifact`, one row per job), hash the report, and store the result. The runner can therefore run on a different machine from the API and the issuer. Results from before this change may still point at files under `data/`.
 
 Container settings: user 1000, read-only root filesystem, 512 MB tmpfs for `/tmp`, all capabilities dropped, `no-new-privileges`, memory, CPU, process and file-size limits, per-step timeouts, only the artifact directory mounted, no Docker socket, no environment secrets.
 

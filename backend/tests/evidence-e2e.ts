@@ -1,13 +1,10 @@
 // Tests ProofPack issuing and verification. Needs Postgres. Uses a throwaway signing key, never the real one.
 // Run from backend/: bun run tests/evidence-e2e.ts
-import { mkdir, rm, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { PrismaClient } from "@prisma/client";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { issuePending } from "../src/evidence/issuer.js";
 import { verifyProofPack, type ProofPackDocument, type RunnerReport } from "../src/evidence/proofpack.js";
 import { sha256, stableStringify } from "../src/lib/canonical.js";
-import { runnerConfig } from "../src/runner/config.js";
 
 const prisma = new PrismaClient();
 const account = privateKeyToAccount(generatePrivateKey());
@@ -44,12 +41,10 @@ async function seed(passed: boolean, tamperFileAfter = false, linked = false) {
   const sub = await prisma.submission.create({ data: { taskId: task.id, agentId: created.agent, artifactType: "GIT_REPOSITORY", repositoryUrl: "https://example.com/r", commitHash: "a".repeat(40), status: passed ? "PASSED" : "FAILED" } });
   const job = await prisma.verificationJob.create({ data: { submissionId: sub.id, status: "SUCCEEDED" } });
   const text = stableStringify(report(job.id, sub.id, task.id, passed));
-  const rel = `reports/${job.id}.json`;
-  await mkdir(path.join(runnerConfig.dataDir, "reports"), { recursive: true });
-  await writeFile(path.join(runnerConfig.dataDir, rel), tamperFileAfter ? text.replace('"durationMs":1000', '"durationMs":1') : text, "utf8");
-  created.files.push(path.join(runnerConfig.dataDir, rel));
+  // Reports are stored in the database. A tampered one differs from the hash recorded on the result.
+  await prisma.verificationArtifact.create({ data: { jobId: job.id, reportJson: tamperFileAfter ? text.replace('"durationMs":1000', '"durationMs":1') : text, logText: "log" } });
   const result = await prisma.verificationResult.create({
-    data: { verificationJobId: job.id, buildStatus: "SKIPPED", testStatus: passed ? "PASSED" : "FAILED", reportHash: sha256(text), reportLocation: rel },
+    data: { verificationJobId: job.id, buildStatus: "SKIPPED", testStatus: passed ? "PASSED" : "FAILED", reportHash: sha256(text) },
   });
   created.tasks.push(task.id);
   created.subs.push(sub.id);
@@ -145,13 +140,13 @@ async function main() {
 
 async function cleanup() {
   await prisma.proofPack.deleteMany({ where: { submissionId: { in: created.subs } } });
+  await prisma.verificationArtifact.deleteMany({ where: { jobId: { in: created.jobs } } });
   await prisma.verificationResult.deleteMany({ where: { verificationJobId: { in: created.jobs } } });
   await prisma.verificationJob.deleteMany({ where: { id: { in: created.jobs } } });
   await prisma.submission.deleteMany({ where: { id: { in: created.subs } } });
   await prisma.task.deleteMany({ where: { id: { in: created.tasks } } });
   if (created.agent) await prisma.agent.deleteMany({ where: { id: created.agent } });
   if (created.user) await prisma.user.deleteMany({ where: { id: created.user } });
-  for (const f of created.files) await rm(f, { force: true });
   await prisma.$disconnect();
 }
 

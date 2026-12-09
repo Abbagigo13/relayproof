@@ -19,7 +19,7 @@ Production database: To be selected before deployment.
 - Preserve historical submission records.
 - Avoid silently changing committed specifications.
 - Keep sensitive data private.
-- Store large artifacts and logs outside PostgreSQL when appropriate.
+- Store large artifacts outside PostgreSQL when appropriate. Runner reports and execution logs (small, capped at 256 KB) are stored in PostgreSQL in `VerificationArtifact`, so the runner can run on another machine.
 
 ## 3. Planned Models
 

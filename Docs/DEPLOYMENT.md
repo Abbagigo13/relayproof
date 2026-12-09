@@ -49,17 +49,28 @@ In your Vercel project, add the environment variable `VITE_API_URL` with your AP
 
 The runner clones submitted repositories and runs their install, build and test steps inside containers. Containers share the host's kernel, so this is not safe against hostile code. Run it only on a separate, disposable machine with no secrets on it, never on the machine that holds the evaluator key. Accounts are open: anyone can register and submit a repository, so decide who may submit before you start it.
 
-On the runner machine (Docker and Bun or Node installed, the database reachable, for example over a private network or an SSH tunnel to the server's `127.0.0.1:5432`):
+On the runner machine (Docker and Bun or Node installed, with a network route to the database):
 
 ```bash
 cd backend
-cp .env.example .env   # set DATABASE_URL to the shared database
-export RUNNER_DATA_DIR=/path/shared/with/the/server/data
 bun install && bunx prisma generate
-bun run src/runner/worker.ts
+DATABASE_URL="postgresql://runner:<password>@<database host>:5432/<database>" bun run src/runner/worker.ts
 ```
 
-The runner writes reports and logs to `RUNNER_DATA_DIR`. The issuer reads the reports from the server's `./data` folder, so both must see the same directory (a shared volume or a synced folder). Without a runner, verification jobs stay queued and no new ProofPacks are issued.
+The runner saves each report and execution log in the database, so it does not need to share a folder with the API or the issuer. They can all run on different machines.
+
+**Give the runner its own database role.** The runner holds database credentials while it runs untrusted code in containers, so it should be able to do only what it needs. Create the role once (as the database owner) and use its URL above:
+
+```sql
+CREATE ROLE runner LOGIN PASSWORD '<a long random password>';
+GRANT CONNECT ON DATABASE <database> TO runner;
+GRANT USAGE ON SCHEMA public TO runner;
+GRANT SELECT ON "Task", "TaskVersion" TO runner;
+GRANT SELECT, UPDATE ON "VerificationJob", "Submission" TO runner;
+GRANT SELECT, INSERT, UPDATE ON "VerificationResult", "VerificationArtifact" TO runner;
+```
+
+With only these grants the runner cannot read accounts, sessions, agent keys or ProofPacks. The full runner test suite passes with this role. Without a runner, verification jobs stay queued and no new ProofPacks are issued.
 
 ## 6. Checklist before real use
 

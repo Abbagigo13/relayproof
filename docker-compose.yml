@@ -36,9 +36,6 @@ services:
       ADMIN_WALLETS: ${ADMIN_WALLETS:-}
       TRUST_PROXY: "true"
       EVALUATOR_CHAIN_ID: ${EVALUATOR_CHAIN_ID:-56}
-      RUNNER_DATA_DIR: /app/data
-    volumes:
-      - ./data:/app/data:ro
     ports:
       - "127.0.0.1:${API_PORT:-4000}:4000"
 
@@ -57,9 +54,6 @@ services:
       DATABASE_URL: postgresql://relayproof:${POSTGRES_PASSWORD}@db:5432/relayproof
       EVALUATOR_PRIVATE_KEY: ${EVALUATOR_PRIVATE_KEY:?set EVALUATOR_PRIVATE_KEY in .env}
       EVALUATOR_CHAIN_ID: ${EVALUATOR_CHAIN_ID:-56}
-      RUNNER_DATA_DIR: /app/data
-    volumes:
-      - ./data:/app/data:ro
 
   caddy:
     image: caddy:2-alpine

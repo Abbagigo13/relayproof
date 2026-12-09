@@ -208,8 +208,9 @@ model VerificationJob {
   leaseExpiresAt DateTime?
   createdAt      DateTime  @default(now())
 
-  submission Submission          @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+  submission Submission            @relation(fields: [submissionId], references: [id], onDelete: Restrict)
   result     VerificationResult?
+  artifact   VerificationArtifact?
 
   @@index([submissionId])
   @@index([status, availableAt])
@@ -228,7 +229,7 @@ model VerificationResult {
   testsPassed       Int?
   testsFailed       Int?
   durationMs        Int?
-  // File names under the runner data directory. Logs and reports are not stored in PostgreSQL.
+  // Legacy: results from before logs and reports moved to VerificationArtifact point at files here.
   logLocation       String?
   reportLocation    String?
   createdAt         DateTime   @default(now())
@@ -290,4 +291,17 @@ model BlockchainTransaction {
 
   @@unique([chainId, transactionHash])
   @@index([taskId])
+}
+
+// The runner's report (the exact text whose hash is signed into the ProofPack) and its execution log.
+// Kept in the database so the runner can live on a different machine from the API and the issuer.
+model VerificationArtifact {
+  id         String   @id @default(uuid()) @db.Uuid
+  jobId      String   @unique @db.Uuid
+  reportJson String?  @db.Text
+  logText    String?  @db.Text
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  job VerificationJob @relation(fields: [jobId], references: [id], onDelete: Restrict)
 }

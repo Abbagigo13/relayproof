@@ -116,7 +116,8 @@ async function waitFor(jobIds: string[], timeoutMs: number) {
 
 function startWorker(env: Record<string, string>): ChildProcess {
   return spawn("bun", ["run", "src/runner/worker.ts"], {
-    env: { ...process.env, RUNNER_ALLOW_LOCAL_REPOS: "true", RUNNER_POLL_MS: "500", ...env },
+    // RUNNER_E2E_DB_URL runs the worker with a restricted database role (see Docs/DEPLOYMENT.md), the way a remote runner would.
+    env: { ...process.env, ...(process.env.RUNNER_E2E_DB_URL ? { DATABASE_URL: process.env.RUNNER_E2E_DB_URL } : {}), RUNNER_ALLOW_LOCAL_REPOS: "true", RUNNER_POLL_MS: "500", ...env },
     stdio: ["ignore", "pipe", "inherit"],
   });
 }
@@ -158,9 +159,11 @@ async function main() {
     if (c.name === "passes") firstHash = s.artifactHash;
     if (c.name === "passes again (same artifact hash)") check("identical source gives identical artifact hash", !!firstHash && s.artifactHash === firstHash, `${firstHash} vs ${s.artifactHash}`);
     if (j.result?.reportHash) {
-      const fs = await import("node:fs/promises");
-      const report = await fs.readFile(path.join("data", j.result.reportLocation!), "utf8");
-      if (c.name === "passes") check("report hash matches the report file", sha(report) === j.result.reportHash);
+      const artifact = await prisma.verificationArtifact.findUnique({ where: { jobId: j.id } });
+      const report = artifact?.reportJson ?? "";
+      if (c.name === "passes") check("report hash matches the report stored in the database", sha(report) === j.result.reportHash);
+      if (c.name === "passes") check("the execution log is stored in the database", (artifact?.logText ?? "").includes("INSTALL") || (artifact?.logText ?? "").includes("TEST"), `${artifact?.logText?.length ?? 0} chars`);
+      if (c.name === "passes") check("no report or log file is written to disk", !(await import("node:fs")).existsSync(path.join("data", "reports", `${j.id}.json`)) && !(await import("node:fs")).existsSync(path.join("data", "logs", `${j.id}.log`)));
       if (c.name === "passes") check("environment hash recorded", !!j.result.environmentHash);
     }
   }
@@ -194,6 +197,7 @@ async function main() {
 }
 
 async function cleanup() {
+  await prisma.verificationArtifact.deleteMany({ where: { jobId: { in: created.jobs } } });
   await prisma.verificationResult.deleteMany({ where: { verificationJobId: { in: created.jobs } } });
   await prisma.verificationJob.deleteMany({ where: { id: { in: created.jobs } } });
   await prisma.submission.deleteMany({ where: { id: { in: created.subs } } });
