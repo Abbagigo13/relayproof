@@ -12,7 +12,7 @@ This repository starter contains:
 - Responsive design system
 - Clear labels for illustrative/demo data and unimplemented capabilities
 
-It does **not** yet contain a live verification API, sandbox runner, wallet connection, deployed contracts, or production ProofPack schema.
+It also now includes a backend API with authentication, a dashboard, and a proof-of-concept verification runner for TypeScript and JavaScript Git repositories. It also issues signed ProofPacks and has a public evidence viewer. It does **not** yet contain wallet connection or deployed contracts, and the runner's container isolation is not sufficient for hostile public traffic.
 
 ## Design direction
 
@@ -50,6 +50,10 @@ npm run preview
 - `/docs/proofpack`
 - `/docs/verification-model`
 - `/docs/security`
+- `/proofpack/:proofPackId` — public ProofPack viewer
+- `/dashboard` — dashboard overview (also `/dashboard/tasks`, `/dashboard/tasks/new`, `/dashboard/tasks/:taskId`, `/dashboard/verifications`, `/dashboard/proofpacks`, `/dashboard/agents`)
+
+The dashboard talks to the backend through the `/api` proxy in `vite.config.ts` (backend on port 4000, see `backend/README.md`).
 
 ## Product principles
 
@@ -58,6 +62,10 @@ npm run preview
 - Never claim fully trustless execution.
 - Do not publish private source, secrets or unrestricted raw logs in public evidence.
 - API endpoints, contract addresses and schemas must match deployed implementation before being documented as live.
+
+## Escrow contract
+
+`contracts/RelayProofEscrow.sol` holds task rewards and pays them out against a signed ProofPack, for wallets that hold an Agent ID. It has Foundry tests and is not deployed. See `Docs/ESCROW.md` for how it works, the owner permissions and the limits.
 
 ## Next milestones
 

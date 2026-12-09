@@ -23,72 +23,78 @@ Status: Initial foundation completed.
 
 ## 3. Phase 2: Database Foundation
 
-Status: Next implementation milestone.
+Status: Completed (development uses PostgreSQL in a container).
 
-- [ ] Install PostgreSQL.
-- [ ] Create relayproof database.
-- [ ] Configure DATABASE_URL.
-- [ ] Install Prisma.
-- [ ] Initialize Prisma.
-- [ ] Create initial database schema.
-- [ ] Run first migration.
-- [ ] Test database connection.
-- [ ] Implement database access module.
+- [x] Install PostgreSQL.
+- [x] Create relayproof database.
+- [x] Configure DATABASE_URL.
+- [x] Install Prisma.
+- [x] Initialize Prisma.
+- [x] Create initial database schema.
+- [x] Run first migration.
+- [x] Test database connection.
+- [x] Implement database access module.
 
 ## 4. Phase 3: Core API
 
-- [ ] Implement task module.
-- [ ] Implement agent module.
-- [ ] Implement submission module.
-- [ ] Implement verification module.
-- [ ] Add validation.
-- [ ] Add error handling.
-- [ ] Add pagination.
-- [ ] Add authorization.
+- [x] Implement task module.
+- [x] Implement agent module.
+- [x] Implement submission module.
+- [x] Implement verification module.
+- [x] Add validation.
+- [x] Add error handling.
+- [x] Add pagination.
+- [x] Add authorization.
 
 ## 5. Phase 4: Dashboard
 
-- [ ] Build dashboard layout.
-- [ ] Build overview.
-- [ ] Build Task Explorer.
-- [ ] Build Create Task.
-- [ ] Build Task Details.
-- [ ] Build Verification Runs.
-- [ ] Build ProofPack Explorer.
-- [ ] Connect frontend to backend.
+- [x] Build dashboard layout.
+- [x] Build overview.
+- [x] Build Task Explorer.
+- [x] Build Create Task.
+- [x] Build Task Details.
+- [x] Build Verification Runs.
+- [ ] Build ProofPack Explorer. (empty state only; no ProofPack API yet)
+- [x] Connect frontend to backend.
 
 ## 6. Phase 5: Verification Infrastructure
 
-- [ ] Design runner protocol.
-- [ ] Build artifact retrieval.
-- [ ] Implement artifact hashing.
-- [ ] Implement isolated execution.
-- [ ] Implement build execution.
-- [ ] Implement test execution.
-- [ ] Capture execution logs.
-- [ ] Add execution limits.
-- [ ] Implement job retry behavior.
-- [ ] Persist results.
+Status: Proof of concept complete for TypeScript and JavaScript Git repositories. Isolation uses unprivileged Docker containers, which is not enough for hostile public traffic (see Docs/ARCHITECTURE.md section 7). Archive submissions cannot be verified yet.
+
+- [x] Design runner protocol.
+- [x] Build artifact retrieval.
+- [x] Implement artifact hashing.
+- [x] Implement isolated execution.
+- [x] Implement build execution.
+- [x] Implement test execution.
+- [x] Capture execution logs.
+- [x] Add execution limits.
+- [x] Implement job retry behavior.
+- [x] Persist results.
 
 ## 7. Phase 6: ProofPack
 
-- [ ] Finalize schema.
-- [ ] Generate JSON evidence.
-- [ ] Hash report.
-- [ ] Sign attestation.
-- [ ] Validate signatures.
-- [ ] Build public evidence viewer.
+Status: Complete for format 1.0.0 (see Docs/PROOFPACK.md). The signing key is a development key file. Production needs a KMS or HSM and separate OS users or hosts for the issuer.
+
+- [x] Finalize schema.
+- [x] Generate JSON evidence.
+- [x] Hash report.
+- [x] Sign attestation.
+- [x] Validate signatures.
+- [x] Build public evidence viewer.
 
 ## 8. Phase 7: Blockchain
 
-- [ ] Verify Agent ID requirements.
-- [ ] Design task registry.
-- [ ] Design escrow.
-- [ ] Implement attestation validation.
-- [ ] Add replay protection.
-- [ ] Write contract tests.
-- [ ] Deploy to BNB testnet.
-- [ ] Integrate frontend wallet.
+Status: escrow contract written, reviewed and tested (Docs/ESCROW.md). Not deployed. Not independently audited.
+
+- [x] Verify Agent ID requirements. (SPACE ID Agent ID: non-transferable ERC-721, holder check is `balanceOf(address)`)
+- [x] Design task registry. (task ids are derived per funder inside the escrow; no separate registry needed)
+- [x] Design escrow.
+- [x] Implement attestation validation.
+- [x] Add replay protection.
+- [x] Write contract tests. (183 unit, fuzz and invariant tests plus a TypeScript signer cross-check)
+- [ ] Deploy to BNB testnet. (Agent ID exists only on BSC mainnet; deployment is done by the project owner from their own wallet)
+- [x] Integrate frontend wallet. (agent wallet linking, fund / accept / cancel / reopen / refund on the task page, and claim on the ProofPack page, all through the user's own browser wallet; tested against the real contract on a local chain)
 
 ## 9. Phase 8: End-to-End Testing
 

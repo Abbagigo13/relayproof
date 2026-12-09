@@ -9,17 +9,23 @@ Security must be part of the architecture from the beginning.
 
 ## 2. Authentication
 
-Authentication is planned.
+Implemented for the API:
 
-Possible authentication methods:
+- Users: email and password. Passwords are hashed with scrypt and a per-user salt. Sign-in returns an opaque session token that is stored hashed and expires after 7 days. Logout deletes the session.
+- Agents: API keys (`rpa_...`). Only a SHA-256 hash is stored. The key is shown once and can be rotated.
+- Failed sign-ins are rate limited in memory per IP and email. This resets on restart and does not work across several servers.
 
-- Email and password.
-- Wallet-based authentication.
-- External identity providers.
+Planned: wallet-based authentication and external identity providers.
 
-The final method must be selected before production authentication is implemented.
+Decisions to revisit before production:
+
+- The dashboard keeps the session token in browser storage and sends it as a Bearer header. This avoids CSRF but exposes the token to any XSS bug. HttpOnly cookies (with SameSite and CSRF protection) are the stronger option.
+- Argon2id is the preferred password hash. scrypt is used now to avoid a native dependency.
+- No email verification or password reset yet.
 
 ## 3. Authorization
+
+Authorization is implemented for tasks, agents, submissions and verification jobs (see Docs/API.md, access rules). It distinguishes task owner, agent owner, the agent itself and administrators. Verifier operators and public evidence viewers are not implemented yet.
 
 Authorization must distinguish:
 
@@ -62,6 +68,8 @@ If passwords are used:
 
 ## 7. Verification Runner Security
 
+Implemented in v0.1 (see Docs/ARCHITECTURE.md section 7.1): non-root user, read-only root filesystem, dropped capabilities, no-new-privileges, memory/CPU/process/file-size limits, timeouts, disposable containers, network disabled for build and test, no Docker socket, no application secrets in the container, private-network blocking on artifact fetch. Not implemented: disk quotas, stronger isolation (VMs or gVisor), network allow-listing for dependency install.
+
 Submitted software is untrusted.
 
 The runner must:
@@ -81,6 +89,8 @@ The runner must:
 A container is not automatically a complete security boundary. Production should evaluate disposable VMs or stronger isolation.
 
 ## 8. Signing Key Security
+
+Implemented in development: a separate issuer process holds the evaluator key (a file, never in the database or environment of the API or runner), signs only reports that still match the hash the runner recorded, and registers the public address so verifiers can tell trusted keys from unknown ones. Not implemented: KMS or HSM storage, OS-level separation of the issuer, key rotation procedures and audit logs.
 
 Verification signing keys must be:
 
@@ -131,6 +141,4 @@ Response procedure:
 
 ## 12. Current Status
 
-Authentication and production security controls are planned.
-
-The initial health-check API does not implement user authentication.
+API authentication and ownership-based authorization are implemented and tested locally. Rate limiting is limited to sign-in attempts. Request-size limits and narrow CORS are in place. Runner isolation, signing keys and blockchain controls are still planned.

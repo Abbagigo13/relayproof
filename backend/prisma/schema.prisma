@@ -1,0 +1,279 @@
+// RelayProof database schema. See Docs/DATABASE.md.
+// Authentication strategy is not final, so ownerId fields are optional for now.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum IdentityStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+}
+
+enum TaskStatus {
+  DRAFT
+  OPEN
+  SUBMITTED
+  VERIFYING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ArtifactType {
+  GIT_REPOSITORY
+  ARCHIVE
+}
+
+enum SubmissionStatus {
+  RECEIVED
+  QUEUED
+  VERIFYING
+  PASSED
+  FAILED
+  REJECTED
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  TIMED_OUT
+  CANCELLED
+}
+
+enum StepStatus {
+  PASSED
+  FAILED
+  SKIPPED
+  ERROR
+}
+
+model User {
+  id                  String   @id @default(uuid()) @db.Uuid
+  email               String   @unique
+  passwordHash        String?
+  externalAuthSubject String?  @unique
+  displayName         String
+  role                UserRole @default(USER)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  agents   Agent[]
+  tasks    Task[]
+  sessions Session[]
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Agent {
+  id               String         @id @default(uuid()) @db.Uuid
+  name             String
+  description      String?
+  ownerId          String?        @db.Uuid
+  walletAddress    String?
+  agentIdTokenId   String?
+  identityStatus   IdentityStatus @default(UNVERIFIED)
+  // Only a SHA-256 hash of the API key is stored. The key itself is shown once.
+  apiKeyHash       String?        @unique
+  apiKeyPrefix     String?
+  apiKeyCreatedAt  DateTime?
+  // Set when the owner proves control of walletAddress by signing a message.
+  walletVerifiedAt DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  owner       User?        @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  submissions Submission[]
+
+  @@index([ownerId])
+}
+
+model Task {
+  id                String     @id @default(uuid()) @db.Uuid
+  ownerId           String?    @db.Uuid
+  title             String
+  description       String
+  requirements      String
+  specificationHash String
+  testSuiteHash     String?
+  status            TaskStatus @default(DRAFT)
+  // Optional link to the funded escrow task. Asserted by the owner; the contract enforces claims.
+  escrowChainId     Int?
+  escrowContract    String?
+  escrowFunder      String?
+  deadline          DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  owner                  User?                   @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  versions               TaskVersion[]
+  submissions            Submission[]
+  blockchainTransactions BlockchainTransaction[]
+
+  @@index([ownerId])
+  @@index([status])
+}
+
+// Immutable commitments. A change to requirements creates a new version.
+model TaskVersion {
+  id                String   @id @default(uuid()) @db.Uuid
+  taskId            String   @db.Uuid
+  version           Int
+  specification     String
+  specificationHash String
+  testSuiteHash     String?
+  // Acceptance tests (a JavaScript test file). Visible only to the task owner and the runner.
+  testSuite         String?
+  createdAt         DateTime @default(now())
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Restrict)
+
+  @@unique([taskId, version])
+}
+
+model Submission {
+  id            String           @id @default(uuid()) @db.Uuid
+  taskId        String           @db.Uuid
+  agentId       String           @db.Uuid
+  artifactType  ArtifactType
+  repositoryUrl String?
+  commitHash    String?
+  archiveHash   String?
+  artifactHash  String?
+  // Task version that was current when the artifact was submitted.
+  taskVersion   Int?
+  status        SubmissionStatus @default(RECEIVED)
+  createdAt     DateTime         @default(now())
+
+  task       Task              @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  agent      Agent             @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  jobs       VerificationJob[]
+  proofPacks ProofPack[]
+
+  @@index([taskId])
+  @@index([agentId])
+}
+
+model VerificationJob {
+  id             String    @id @default(uuid()) @db.Uuid
+  submissionId   String    @db.Uuid
+  queueJobId     String?
+  status         JobStatus @default(QUEUED)
+  attempt        Int       @default(1)
+  runnerVersion  String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  errorCode      String?
+  // Number of times a runner has started this job. Used for retries after infrastructure errors.
+  runCount       Int       @default(0)
+  availableAt    DateTime  @default(now())
+  leaseExpiresAt DateTime?
+  createdAt      DateTime  @default(now())
+
+  submission Submission          @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+  result     VerificationResult?
+
+  @@index([submissionId])
+  @@index([status, availableAt])
+}
+
+model VerificationResult {
+  id                String     @id @default(uuid()) @db.Uuid
+  verificationJobId String     @unique @db.Uuid
+  buildStatus       StepStatus
+  testStatus        StepStatus
+  exitCode          Int?
+  environmentHash   String?
+  reportHash        String?
+  summary           String?
+  testsTotal        Int?
+  testsPassed       Int?
+  testsFailed       Int?
+  durationMs        Int?
+  // File names under the runner data directory. Logs and reports are not stored in PostgreSQL.
+  logLocation       String?
+  reportLocation    String?
+  createdAt         DateTime   @default(now())
+
+  job        VerificationJob @relation(fields: [verificationJobId], references: [id], onDelete: Restrict)
+  proofPacks ProofPack[]
+}
+
+model ProofPack {
+  id                   String   @id @default(uuid()) @db.Uuid
+  submissionId         String   @db.Uuid
+  verificationResultId String   @unique @db.Uuid
+  schemaVersion        String
+  artifactHash         String
+  specificationHash    String
+  testSuiteHash        String?
+  reportHash           String
+  passed               Boolean
+  signature            String
+  signer               String
+  signerKeyId          String
+  // The complete signed document. Logs and test sources are never part of it.
+  document             Json
+  storageLocation      String?
+  createdAt            DateTime @default(now())
+
+  submission         Submission         @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+  verificationResult VerificationResult @relation(fields: [verificationResultId], references: [id], onDelete: Restrict)
+
+  @@index([submissionId])
+  @@index([signer])
+}
+
+enum KeyStatus {
+  ACTIVE
+  RETIRED
+}
+
+// Public evaluator signing addresses. Private keys are never stored in the database.
+model EvaluatorKey {
+  id        String    @id @default(uuid()) @db.Uuid
+  address   String    @unique
+  status    KeyStatus @default(ACTIVE)
+  createdAt DateTime  @default(now())
+  retiredAt DateTime?
+}
+
+model BlockchainTransaction {
+  id              String   @id @default(uuid()) @db.Uuid
+  taskId          String   @db.Uuid
+  transactionHash String
+  chainId         Int
+  contractAddress String?
+  eventType       String
+  status          String
+  createdAt       DateTime @default(now())
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Restrict)
+
+  @@unique([chainId, transactionHash])
+  @@index([taskId])
+}

@@ -4,3 +4,10 @@ dist
 .env.*
 !.env.example
 .DS_Store
+
+/backend/.runner-work
+/backend/data
+/backend/.keys
+/contracts/out
+/contracts/cache
+/lib

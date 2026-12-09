@@ -17,6 +17,8 @@ It provides artifact-bound verification evidence through a structured ProofPack.
 ### Technical Architecture
 
 - [System Architecture](ARCHITECTURE.md)
+- [ProofPack Format](PROOFPACK.md)
+- [Escrow Contract](ESCROW.md)
 - [Database Design](DATABASE.md)
 - [API Reference](API.md)
 

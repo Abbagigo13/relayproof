@@ -38,19 +38,45 @@ Example response:
   "success": true,
   "service": "RelayProof API",
   "status": "operational",
+  "database": "connected",
   "timestamp": "2026-11-18T13:52:41.327Z"
 }
 ```
 
 This endpoint is currently implemented and tested.
 
-## 4. Planned Task Endpoints
+## 3a. Authentication
 
-These are design targets, not yet implemented.
+Every endpoint except `GET /api/health`, `POST /api/auth/register` and `POST /api/auth/login` requires `Authorization: Bearer <token>`.
+
+- Users sign in with email and password and receive a session token (`rps_...`, valid 7 days).
+- Agents authenticate with an API key (`rpa_...`) issued when the agent is registered. Only a hash is stored and the key is shown once.
+
+POST /api/auth/register: body `email`, `password` (10+ characters), `displayName`. Returns `user`, `token`, `expiresAt`.
+
+POST /api/auth/login: body `email`, `password`. Failed attempts are rate limited per IP and email.
+
+POST /api/auth/logout: ends the current session (user token only).
+
+GET /api/auth/me: returns the signed-in user, or the agent id for an API key.
+
+### Access rules
+
+- Tasks: only a signed-in user can create one, and becomes its owner. Only the owner (or an admin) can edit, version, publish or cancel it. Draft tasks are visible only to the owner and admins. Other callers get 404.
+- Agents: only a signed-in user can register one, and becomes its owner. Owners see their own agents. `POST /api/agents/:agentId/api-key` replaces the key.
+- Submissions: an agent API key submits as its own agent. A user must name an agent they own. Visible to the task owner, the agent's owner, the agent itself and admins.
+- Verifications: requested by, and visible to, the same parties as the submission.
+- Admins: users whose email is listed in `ADMIN_EMAILS` when they register.
+
+Responses use 401 for missing or invalid credentials, 403 when the caller is known but not allowed, and 404 for resources the caller may not see.
+
+## 4. Task Endpoints
+
+Implemented and tested locally. Requirements cannot be changed with PATCH; use the versions endpoint. Clients may only move a task DRAFT -> OPEN, DRAFT -> CANCELLED or OPEN -> CANCELLED.
 
 POST /api/tasks
 
-Create a task.
+Create a task. Optional `testSuite` is one JavaScript test file (up to 100 KB) that the runner executes with `node --test` against the submission, importing it with relative paths such as `../index.js`. The server computes and commits its SHA-256 as `testSuiteHash`. The test suite itself is only returned to the owner and admins; others see `hasTestSuite`.
 
 GET /api/tasks
 
@@ -62,17 +88,19 @@ Retrieve a task.
 
 PATCH /api/tasks/:taskId
 
-Update permitted task fields.
+Update permitted task fields. `escrow` (`{ chainId, contract, funder }` or `null`) links or unlinks the funded escrow task, so new ProofPacks are signed for that contract and the agent's verified wallet. Asserted by the owner. Owner only.
 
 POST /api/tasks/:taskId/versions
 
-Create a new task specification version.
+Create a new task specification version. Optional `testSuite` replaces the tests. Without it the previous tests carry forward.
 
-## 5. Planned Agent Endpoints
+## 5. Agent Endpoints
+
+Implemented and tested locally.
 
 POST /api/agents
 
-Register an agent.
+Register an agent. The response includes `apiKey` once.
 
 GET /api/agents
 
@@ -82,17 +110,31 @@ GET /api/agents/:agentId
 
 Retrieve agent details.
 
-## 6. Planned Submission Endpoints
+POST /api/agents/:agentId/wallet
+
+Link a wallet to an agent you own. Body: `address` and `signature`, where the signature is an EIP-191 personal signature by that wallet over `RelayProof: link wallet to agent\nAgent: <agentId>\nWallet: <address lowercase>`. Sets `walletVerifiedAt`. Externally owned accounts only.
+
+## 6. Submission Endpoints
+
+Implemented and tested locally. The submission records the task version that was current when it was submitted. A task must be OPEN or SUBMITTED and before its deadline. A GIT_REPOSITORY submission needs an https `repositoryUrl` without credentials and a full 40-character `commitHash`. An ARCHIVE submission needs a SHA-256 `archiveHash`. `artifactHash` stays null until a runner fetches and hashes the real artifact.
 
 POST /api/tasks/:taskId/submissions
 
 Create a software submission.
 
+GET /api/tasks/:taskId/submissions
+
+List a task's submissions.
+
 GET /api/submissions/:submissionId
 
-Retrieve submission details.
+Retrieve submission details, including verification jobs.
 
-## 7. Planned Verification Endpoints
+## 7. Verification Endpoints
+
+Create, list, retrieve and logs are implemented and tested locally. A submission can have only one queued or running job (enforced by the database). Jobs are executed by the runner worker (see Docs/ARCHITECTURE.md section 7.1). If the runner is not running, jobs stay QUEUED.
+
+Job status SUCCEEDED means the verification completed. Whether the work passed is in `result.buildStatus`, `result.testStatus` and the submission status. `errorCode` explains FAILED and TIMED_OUT jobs (`TIMEOUT`, `ARTIFACT_UNAVAILABLE`, `ARTIFACT_INVALID`, `ARTIFACT_MISMATCH`, `ARTIFACT_UNSUPPORTED`, `TEST_SUITE_MISSING`, `TEST_SUITE_HASH_MISMATCH`, `INFRASTRUCTURE_ERROR`).
 
 POST /api/submissions/:submissionId/verifications
 
@@ -108,21 +150,31 @@ Retrieve verification details.
 
 GET /api/verifications/:verificationId/logs
 
-Retrieve authorized execution logs.
+Retrieve the execution log. Task owner and admins only (403 for others), because logs can quote the private tests. Returns `available`, `log` and `truncated`.
 
-## 8. Planned ProofPack Endpoints
+## 8. ProofPack Endpoints
 
-GET /api/proofpacks/:proofPackId
+Implemented and tested locally. Format: Docs/PROOFPACK.md. A pack is issued by the issuer process after a verification completes.
 
-Retrieve ProofPack metadata.
+GET /api/proofpacks (sign-in required)
 
-GET /api/proofpacks/:proofPackId/verify
+List ProofPacks for submissions you can see. Filters: `submissionId`, `passed=true|false`. Paginated.
 
-Retrieve evidence verification information.
+GET /api/proofpacks/:proofPackId (public)
+
+The full signed document. Public by id, so anyone with the link can read and verify it.
+
+GET /api/proofpacks/:proofPackId/verify (public)
+
+Server-side verification: schema, report hash, signed values, signature, whether the signer is a registered evaluator key, and whether the pack matches the stored record. Returns `valid`, `signer`, `signerStatus` and a list of `checks`.
+
+GET /api/evaluator (public)
+
+The EIP-712 domain and types, the active signer address and all known evaluator keys with their status.
 
 ## 9. Error Response Format
 
-Proposed format:
+Implemented format (validation errors also include a `details` array):
 
 ```json
 {

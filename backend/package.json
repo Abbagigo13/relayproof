@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "relayproof-backend",
   "version": "1.0.0",
   "private": true,
@@ -7,16 +7,30 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:studio": "prisma studio",
+    "runner": "tsx src/runner/worker.ts",
+    "test:runner": "bun run tests/runner-e2e.ts",
+    "issuer": "tsx src/evidence/main.ts",
+    "verify:proofpack": "bun run scripts/verify-proofpack.ts",
+    "test:evidence": "bun run tests/evidence-e2e.ts",
+    "test:crosscheck": "bun run tests/crosscheck-vector.ts",
+    "test:onchain": "bun run tests/onchain-e2e.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.0.1",
+    "@prisma/client": "^6.19.3",
     "dotenv": "^16.4.7",
     "fastify": "^5.2.1",
+    "viem": "^2.58.4",
     "zod": "^3.24.2"
   },
   "devDependencies": {
     "@types/node": "^22.13.10",
+    "prisma": "^6.19.3",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2"
   }

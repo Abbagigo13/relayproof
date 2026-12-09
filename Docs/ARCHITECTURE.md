@@ -149,6 +149,42 @@ Security requirements:
 
 Container isolation alone is not sufficient for production-grade execution of hostile code. Stronger isolation should be evaluated before production.
 
+### 7.1 Implemented runner (v0.1)
+
+The runner is a separate worker process (`npm run runner` in `backend/`). The API never executes submitted code.
+
+Queue: PostgreSQL, not Redis/BullMQ yet. The worker claims a QUEUED job with `FOR UPDATE SKIP LOCKED`, takes a lease, and records the outcome. A job whose lease expires (runner crashed) is requeued. Redis/BullMQ remains an option for several runners.
+
+Protocol for one job:
+
+1. Load the submission and the task version it was submitted against. The task version holds the committed acceptance tests. Stop with `TEST_SUITE_MISSING` or `TEST_SUITE_HASH_MISMATCH` if they are absent or do not match their committed hash.
+2. Fetch the exact commit on the host: https only, no credentials, public hosts only (private and loopback addresses are refused), `git fetch` of the full commit hash, no submodules, no hooks. The `.git` directory is removed afterwards.
+3. Hash the source tree with `RP-TREE-SHA256-v1` (below) and store it as the submission's `artifactHash`. A later verification of the same submission must produce the same hash.
+4. Add the committed tests under `__relayproof__/` after hashing, so they never change the artifact hash.
+5. Run steps in disposable containers (image `RUNNER_IMAGE`, default `node:22-alpine`): install (only if the project has dependencies, `npm ci` or `npm install` with `--ignore-scripts`, network enabled), build (only if `package.json` has a `build` script, network disabled), test (`node --test` on the committed file, network disabled, source read-only).
+6. Write the log (`data/logs/<jobId>.log`) and a JSON report (`data/reports/<jobId>.json`), hash the report, and store the result.
+
+Container settings: user 1000, read-only root filesystem, 512 MB tmpfs for `/tmp`, all capabilities dropped, `no-new-privileges`, memory, CPU, process and file-size limits, per-step timeouts, only the artifact directory mounted, no Docker socket, no environment secrets.
+
+`RP-TREE-SHA256-v1`: list every regular file (excluding `.git`), sort by UTF-8 path bytes, and build one line per file `<mode> <sha256 of content> <path>\n` where mode is `755` if the owner-execute bit is set, otherwise `644`. The artifact hash is the SHA-256 of those lines joined. Symbolic links, special files, line breaks in names, more than 5000 files or more than 50 MB are rejected.
+
+Outcomes:
+
+- Build or tests fail: job SUCCEEDED (verification completed), submission FAILED.
+- A step times out: job TIMED_OUT (`errorCode` TIMEOUT), submission FAILED.
+- Invalid or unfetchable artifact: job FAILED with `ARTIFACT_UNAVAILABLE`, `ARTIFACT_INVALID`, `ARTIFACT_MISMATCH` or `ARTIFACT_UNSUPPORTED`, submission REJECTED.
+- Task has no usable tests: job FAILED, submission back to RECEIVED.
+- Infrastructure error (Docker, network, database): retried up to `RUNNER_MAX_RUNS` times with backoff, then job FAILED with `INFRASTRUCTURE_ERROR` and the submission goes back to RECEIVED. It is never marked FAILED.
+- A test run that executes zero tests is a failure, not a pass.
+
+Known limits of v0.1:
+
+- Containers share the host kernel. Use disposable VMs or a stronger sandbox before accepting hostile public submissions.
+- The install step needs network access and can reach any host. Dependency install scripts are disabled, but the registry and any URL a dependency points to are reachable during that step.
+- There is no disk quota for the working directory.
+- DNS rebinding between the host check and the `git fetch` is not prevented.
+- Only Git repositories with a Node.js project are supported. Archive submissions have no upload path yet.
+
 ## 8. Evidence Service
 
 Responsibilities:
