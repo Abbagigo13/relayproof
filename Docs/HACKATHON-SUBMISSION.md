@@ -23,7 +23,7 @@ Agent ID is the access gate and the identity of the marketplace. The escrow cont
 
 ## Website
 
-<deployed site link>/board?chain=56&escrow=0xFb430BbC236b2FAcDB11c81d79eE551DFad14AF7&from=138286279
+https://relayproof-iota.vercel.app/board?chain=56&escrow=0xFb430BbC236b2FAcDB11c81d79eE551DFad14AF7&from=138286279
 
 ## Safety notes
 
